@@ -6,26 +6,30 @@ from PIL import Image, ImageTk
 
 
 class XuLyAnh:
-    # Palette sáng, dễ nhìn (không dùng dark mode)
-    BG = "#EEF2F6"
-    PANEL = "#FFFFFF"
-    SIDEBAR = "#F8FAFC"
-    BORDER = "#D8E0EA"
-    TEXT = "#1E293B"
-    MUTED = "#64748B"
-    ACCENT = "#0F766E"
-    ACCENT_SOFT = "#CCFBF1"
-    ACCENT_HOVER = "#0D9488"
-    CANVAS_BG = "#E2E8F0"
-    DANGER = "#DC2626"
-    WARN = "#D97706"
+    # Phong cách Photoshop — dark UI, trung tính, chuyên nghiệp
+    BG = "#2A2A2A"
+    PANEL = "#323232"
+    PANEL_2 = "#3A3A3A"
+    TITLEBAR = "#262626"
+    TOOLBAR = "#3E3E3E"
+    BORDER = "#1F1F1F"
+    BORDER_SOFT = "#4A4A4A"
+    TEXT = "#E8E8E8"
+    MUTED = "#A0A0A0"
+    ACCENT = "#0D99FF"
+    ACCENT_DIM = "#0A6EBA"
+    CANVAS_BG = "#1E1E1E"
+    DANGER = "#E34850"
+    SUCCESS = "#2D9B63"
+    HOVER = "#4A4A4A"
+    ACTIVE = "#0D99FF"
 
     def __init__(self, root):
         self.root = root
-        self.root.title("Xử lý ảnh — Hệ màu & Biến đổi cơ bản")
-        self.root.geometry("1280x820")
+        self.root.title("PixLab")
+        self.root.geometry("1360x880")
         self.root.configure(bg=self.BG)
-        self.root.minsize(960, 640)
+        self.root.minsize(1024, 700)
 
         self.anh_goc = None
         self.anh_hien_tai = None
@@ -45,171 +49,263 @@ class XuLyAnh:
         self._anh_scale = 1.0
         self._anh_disp_size = (0, 0)
         self._menu_btns = {}
+        self._menu_meta = {}
 
         self.tao_giao_dien()
 
     # ======================== GIAO DIỆN ========================
 
-    def _nut(self, parent, text, command, primary=False, width=None):
-        """Nút phẳng, sáng."""
-        bg = self.ACCENT if primary else self.PANEL
-        fg = "#FFFFFF" if primary else self.TEXT
-        active = self.ACCENT_HOVER if primary else self.ACCENT_SOFT
+    def _bind_hover(self, btn, bg, hover, fg, active_check=None):
+        def on_enter(_e):
+            if active_check and active_check():
+                return
+            btn.config(bg=hover)
+
+        def on_leave(_e):
+            if active_check and active_check():
+                return
+            btn.config(bg=bg)
+
+        btn.bind("<Enter>", on_enter)
+        btn.bind("<Leave>", on_leave)
+
+    def _nut(self, parent, text, command, style="primary", width=None):
+        styles = {
+            "primary": (self.ACCENT, "#FFFFFF", self.ACCENT_DIM),
+            "ghost": (self.PANEL_2, self.TEXT, self.HOVER),
+            "danger": ("#4A2A2A", self.DANGER, "#5A3030"),
+        }
+        bg, fg, hover = styles.get(style, styles["primary"])
         btn = tk.Button(
             parent, text=text, command=command,
-            font=("Segoe UI", 10),
-            bg=bg, fg=fg, activebackground=active, activeforeground=fg,
-            relief=tk.FLAT, bd=0, padx=14, pady=7, cursor="hand2",
-            highlightthickness=1, highlightbackground=self.BORDER,
+            font=("Segoe UI", 9),
+            bg=bg, fg=fg, activebackground=hover, activeforeground=fg,
+            relief=tk.FLAT, bd=0, padx=12, pady=5, cursor="hand2",
+            highlightthickness=0,
         )
         if width:
             btn.config(width=width)
+        self._bind_hover(btn, bg, hover, fg)
         return btn
 
-    def _menu_nut(self, parent, text, command, key=None, primary=False):
-        """Nút trên thanh menu ngang."""
-        bg = self.ACCENT if primary else self.PANEL
-        fg = "#FFFFFF" if primary else self.TEXT
-        active = self.ACCENT_HOVER if primary else self.ACCENT_SOFT
+    def _tb_btn(self, parent, text, command, key=None):
+        """Nút toolbar kiểu Photoshop — xám phẳng, xanh khi active."""
+        bg, fg = self.TOOLBAR, self.TEXT
+        hover = self.HOVER
         btn = tk.Button(
             parent, text=text, command=command,
-            font=("Segoe UI", 10),
-            bg=bg, fg=fg, activebackground=active, activeforeground=fg,
-            relief=tk.FLAT, bd=0, padx=12, pady=8, cursor="hand2",
-            highlightthickness=1, highlightbackground=self.BORDER,
+            font=("Segoe UI", 9),
+            bg=bg, fg=fg, activebackground=hover, activeforeground="#FFFFFF",
+            relief=tk.FLAT, bd=0, padx=11, pady=6, cursor="hand2",
+            highlightthickness=0,
         )
-        btn.pack(side=tk.LEFT, padx=3, pady=6)
+        btn.pack(side=tk.LEFT, padx=1, pady=4)
+
+        meta = {
+            "idle_bg": bg, "idle_fg": fg,
+            "active_bg": "#1A4A6E", "active_fg": "#FFFFFF",
+            "hover_bg": hover, "active": False,
+        }
+        self._menu_meta[id(btn)] = meta
         if key:
             self._menu_btns[key] = btn
+
+        def on_enter(_e, b=btn):
+            m = self._menu_meta[id(b)]
+            if not m["active"]:
+                b.config(bg=m["hover_bg"])
+
+        def on_leave(_e, b=btn):
+            m = self._menu_meta[id(b)]
+            if m["active"]:
+                b.config(bg=m["active_bg"], fg=m["active_fg"])
+            else:
+                b.config(bg=m["idle_bg"], fg=m["idle_fg"])
+
+        btn.bind("<Enter>", on_enter)
+        btn.bind("<Leave>", on_leave)
         return btn
 
-    def _menu_sep(self, parent):
-        tk.Frame(parent, bg=self.BORDER, width=1).pack(
-            side=tk.LEFT, fill=tk.Y, padx=6, pady=10,
-        )
+    def _sep(self, parent, dark=False):
+        color = "#2A2A2A" if dark else "#505050"
+        tk.Frame(parent, bg=color, width=1).pack(side=tk.LEFT, fill=tk.Y, padx=6, pady=8)
 
     def tao_giao_dien(self):
-        # ----- Header -----
-        header = tk.Frame(self.root, bg=self.PANEL)
-        header.pack(fill=tk.X)
-
-        top_h = tk.Frame(header, bg=self.PANEL)
-        top_h.pack(fill=tk.X, padx=16, pady=(10, 0))
+        # ----- Title bar -----
+        titlebar = tk.Frame(self.root, bg=self.TITLEBAR, height=36)
+        titlebar.pack(fill=tk.X)
+        titlebar.pack_propagate(False)
 
         tk.Label(
-            top_h, text="Xử lý ảnh",
-            font=("Segoe UI", 16, "bold"),
-            fg=self.TEXT, bg=self.PANEL,
-        ).pack(side=tk.LEFT)
+            titlebar, text="PixLab",
+            font=("Segoe UI", 11, "bold"),
+            fg="#FFFFFF", bg=self.TITLEBAR,
+        ).pack(side=tk.LEFT, padx=14)
         tk.Label(
-            top_h, text="Chuyển đổi hệ màu · Lọc · Biến đổi cơ bản",
+            titlebar, text="Ứng dụng xử lý ảnh",
             font=("Segoe UI", 9),
-            fg=self.MUTED, bg=self.PANEL,
-        ).pack(side=tk.LEFT, padx=(12, 0), pady=(6, 0))
+            fg=self.MUTED, bg=self.TITLEBAR,
+        ).pack(side=tk.LEFT)
 
-        # ----- Thanh menu ngang -----
-        menu_bar = tk.Frame(header, bg=self.PANEL)
-        menu_bar.pack(fill=tk.X, padx=12, pady=(6, 10))
+        self.doc_label = tk.Label(
+            titlebar, text="Chưa mở ảnh",
+            font=("Segoe UI", 9),
+            fg="#C8C8C8", bg=self.TITLEBAR,
+        )
+        self.doc_label.pack(side=tk.RIGHT, padx=14)
 
-        self._menu_nut(menu_bar, "Mở ảnh", self.mo_anh, primary=True)
-        self._menu_nut(menu_bar, "Lưu", self.luu_anh)
-        self._menu_sep(menu_bar)
+        # ----- Menu bar -----
+        menubar = tk.Frame(self.root, bg=self.PANEL, height=28)
+        menubar.pack(fill=tk.X)
+        menubar.pack_propagate(False)
 
-        self._menu_nut(menu_bar, "Hệ màu", self.toggle_mau, key="mau")
-        self._menu_nut(menu_bar, "Lọc / Khử nhiễu", self.toggle_loc, key="loc")
-        self._menu_nut(menu_bar, "Biến đổi", self.toggle_bien_doi, key="bien_doi")
-        self._menu_nut(menu_bar, "Độ sáng / Tương phản", self.toggle_dieu_chinh, key="dieu_chinh")
-        self._menu_nut(menu_bar, "Lấy màu", self.toggle_cham_diem, key="cham_diem")
-        self._menu_sep(menu_bar)
+        for text, cmd in [
+            ("Tệp", None), ("Chỉnh sửa", None), ("Ảnh", None),
+            ("Bộ lọc", None), ("Xem", None),
+        ]:
+            lbl = tk.Label(
+                menubar, text=text, font=("Segoe UI", 9),
+                fg=self.TEXT, bg=self.PANEL, padx=10, cursor="hand2",
+            )
+            lbl.pack(side=tk.LEFT, pady=4)
+            if text == "Tệp":
+                lbl.bind("<Button-1>", lambda e: self.mo_anh())
 
-        self._menu_nut(menu_bar, "Undo", self.undo)
-        self._menu_nut(menu_bar, "Redo", self.redo)
-        self._menu_nut(menu_bar, "Reset", self.reset_anh)
-
+        # ----- Thanh công cụ -----
+        toolbar = tk.Frame(self.root, bg=self.TOOLBAR, height=42)
+        toolbar.pack(fill=tk.X)
+        toolbar.pack_propagate(False)
         tk.Frame(self.root, bg=self.BORDER, height=1).pack(fill=tk.X)
 
-        # ----- Nội dung chính -----
+        tb = tk.Frame(toolbar, bg=self.TOOLBAR)
+        tb.pack(fill=tk.X, padx=6)
+
+        self._tb_btn(tb, "Mở ảnh", self.mo_anh)
+        self._tb_btn(tb, "Lưu", self.luu_anh)
+        self._sep(tb)
+        self._tb_btn(tb, "Hệ màu", self.toggle_mau, key="mau")
+        self._tb_btn(tb, "Lọc", self.toggle_loc, key="loc")
+        self._tb_btn(tb, "Biến đổi", self.toggle_bien_doi, key="bien_doi")
+        self._tb_btn(tb, "Độ sáng / Tương phản", self.toggle_dieu_chinh, key="dieu_chinh")
+        self._tb_btn(tb, "Lấy màu", self.toggle_cham_diem, key="cham_diem")
+        self._sep(tb)
+        self._tb_btn(tb, "Hoàn tác", self.undo)
+        self._tb_btn(tb, "Làm lại", self.redo)
+        self._tb_btn(tb, "Đặt lại", self.reset_anh)
+
+        # ----- Main workspace -----
         main = tk.Frame(self.root, bg=self.BG)
         main.pack(fill=tk.BOTH, expand=True)
 
-        # Panel tùy chọn (ẩn mặc định)
-        self.frame_lua_chon = tk.Frame(main, bg=self.PANEL, height=72)
-        self.frame_lua_chon.pack(fill=tk.X, padx=16, pady=(14, 0))
+        # Options panel (context bar)
+        self.frame_lua_chon = tk.Frame(main, bg=self.PANEL, height=48)
+        self.frame_lua_chon.pack(fill=tk.X)
         self.frame_lua_chon.pack_propagate(False)
 
-        self.frame_dieu_chinh = tk.Frame(main, bg=self.PANEL, height=140)
-        self.frame_dieu_chinh.pack(fill=tk.X, padx=16, pady=(14, 0))
+        self.frame_dieu_chinh = tk.Frame(main, bg=self.PANEL, height=130)
+        self.frame_dieu_chinh.pack(fill=tk.X)
         self.frame_dieu_chinh.pack_propagate(False)
 
-        # Panel giá trị màu
         self.frame_gia_tri_mau = tk.Frame(main, bg=self.PANEL)
-        self.frame_gia_tri_mau.pack(fill=tk.X, padx=16, pady=(14, 0))
+        self.frame_gia_tri_mau.pack(fill=tk.X)
 
         top_mau = tk.Frame(self.frame_gia_tri_mau, bg=self.PANEL)
-        top_mau.pack(fill=tk.X, padx=14, pady=(12, 4))
+        top_mau.pack(fill=tk.X, padx=12, pady=10)
 
+        info_mau = tk.Frame(top_mau, bg=self.PANEL)
+        info_mau.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        self.label_toa_do = tk.Label(
+            info_mau, text="Chọn RGB / HSV / CMYK / YCbCr ở trên để xem giá trị các kênh",
+            font=("Segoe UI", 9, "bold"), fg=self.ACCENT, bg=self.PANEL, anchor="w",
+        )
+        self.label_toa_do.pack(fill=tk.X)
+
+        self.label_kenh_1 = tk.Label(
+            info_mau, text="",
+            font=("Consolas", 11), fg=self.TEXT, bg=self.PANEL, anchor="w",
+        )
+        self.label_kenh_1.pack(fill=tk.X, pady=(6, 0))
+        self.label_kenh_2 = tk.Label(
+            info_mau, text="",
+            font=("Consolas", 11), fg=self.TEXT, bg=self.PANEL, anchor="w",
+        )
+        self.label_kenh_2.pack(fill=tk.X)
+        self.label_kenh_3 = tk.Label(
+            info_mau, text="",
+            font=("Consolas", 11), fg=self.TEXT, bg=self.PANEL, anchor="w",
+        )
+        self.label_kenh_3.pack(fill=tk.X)
+        self.label_kenh_4 = tk.Label(
+            info_mau, text="",
+            font=("Consolas", 11), fg=self.TEXT, bg=self.PANEL, anchor="w",
+        )
+        self.label_kenh_4.pack(fill=tk.X)
+
+        self.label_mau_mau = tk.Label(
+            info_mau, text="",
+            font=("Consolas", 10), fg=self.MUTED, bg=self.PANEL, anchor="w",
+        )
+        self.label_mau_mau.pack(fill=tk.X, pady=(6, 0))
+
+        # alias / swatch (dùng cho Lấy màu)
+        swatch_border = tk.Frame(top_mau, bg="#111111", padx=1, pady=1)
+        swatch_border.pack(side=tk.RIGHT, padx=(14, 0), anchor="n")
         self.swatch = tk.Canvas(
-            top_mau, width=36, height=36, bg=self.CANVAS_BG,
-            highlightthickness=1, highlightbackground=self.BORDER,
+            swatch_border, width=56, height=56, bg="#555555",
+            highlightthickness=0,
         )
-        self.swatch.pack(side=tk.LEFT, padx=(0, 12))
+        self.swatch.pack()
 
-        self.label_gia_tri_mau = tk.Label(
-            top_mau,
-            text="Bật «Lấy màu» trên thanh menu rồi click vào ảnh để xem RGB / HSV / CMYK / YCbCr",
-            font=("Consolas", 10), fg=self.TEXT, bg=self.PANEL,
-            justify=tk.LEFT, anchor="w",
-        )
-        self.label_gia_tri_mau.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.label_rgb = self.label_kenh_1
+        self.label_hsv = self.label_kenh_2
+        self.label_cmyk = self.label_kenh_3
+        self.label_ycbcr = self.label_kenh_4
+        self.label_gia_tri_mau = self.label_toa_do
 
-        # Vùng xem ảnh
+        # Canvas area
         canvas_wrap = tk.Frame(main, bg=self.BG)
-        canvas_wrap.pack(fill=tk.BOTH, expand=True, padx=16, pady=14)
+        canvas_wrap.pack(fill=tk.BOTH, expand=True)
 
-        canvas_card = tk.Frame(
-            canvas_wrap, bg=self.PANEL,
-            highlightthickness=1, highlightbackground=self.BORDER,
+        tab_strip = tk.Frame(canvas_wrap, bg=self.PANEL_2, height=28)
+        tab_strip.pack(fill=tk.X)
+        tab_strip.pack_propagate(False)
+        self.tab_label = tk.Label(
+            tab_strip, text="  Chưa mở ảnh  ",
+            font=("Segoe UI", 9),
+            fg="#FFFFFF", bg="#4A4A4A", padx=8,
         )
-        canvas_card.pack(fill=tk.BOTH, expand=True)
-
-        title_bar = tk.Frame(canvas_card, bg=self.PANEL)
-        title_bar.pack(fill=tk.X, padx=14, pady=(10, 0))
-        tk.Label(
-            title_bar, text="Vùng hiển thị ảnh",
-            font=("Segoe UI", 9, "bold"),
-            fg=self.MUTED, bg=self.PANEL,
-        ).pack(side=tk.LEFT)
+        self.tab_label.pack(side=tk.LEFT, padx=(8, 0), pady=4)
         self.badge_he_mau = tk.Label(
-            title_bar, text="RGB",
-            font=("Segoe UI", 8, "bold"),
-            fg=self.ACCENT, bg=self.ACCENT_SOFT,
-            padx=8, pady=2,
+            tab_strip, text="RGB / 8",
+            font=("Segoe UI", 8),
+            fg=self.MUTED, bg=self.PANEL_2, padx=10,
         )
-        self.badge_he_mau.pack(side=tk.RIGHT)
+        self.badge_he_mau.pack(side=tk.RIGHT, padx=10)
 
         self.canvas = tk.Canvas(
-            canvas_card, bg=self.CANVAS_BG, highlightthickness=0,
+            canvas_wrap, bg=self.CANVAS_BG, highlightthickness=0,
         )
-        self.canvas.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+        self.canvas.pack(fill=tk.BOTH, expand=True, padx=0, pady=0)
         self._ve_placeholder()
 
         # Status bar
         tk.Frame(self.root, bg=self.BORDER, height=1).pack(fill=tk.X)
-        status_bar = tk.Frame(self.root, bg=self.PANEL, height=30)
+        status_bar = tk.Frame(self.root, bg=self.PANEL, height=26)
         status_bar.pack(fill=tk.X)
         status_bar.pack_propagate(False)
 
         self.status_label = tk.Label(
-            status_bar, text="Sẵn sàng — mở ảnh để bắt đầu",
-            font=("Segoe UI", 9), fg=self.MUTED, bg=self.PANEL,
+            status_bar, text="Sẵn sàng",
+            font=("Segoe UI", 8), fg=self.MUTED, bg=self.PANEL,
         )
-        self.status_label.pack(side=tk.LEFT, padx=16)
+        self.status_label.pack(side=tk.LEFT, padx=10)
 
         self.info_label = tk.Label(
             status_bar, text="",
-            font=("Segoe UI", 9), fg=self.TEXT, bg=self.PANEL,
+            font=("Segoe UI", 8), fg=self.TEXT, bg=self.PANEL,
         )
-        self.info_label.pack(side=tk.RIGHT, padx=16)
+        self.info_label.pack(side=tk.RIGHT, padx=10)
 
         self.canvas.bind("<Configure>", lambda e: self._on_canvas_resize())
 
@@ -223,16 +319,29 @@ class XuLyAnh:
         self.canvas.delete("all")
         w = max(self.canvas.winfo_width(), 400)
         h = max(self.canvas.winfo_height(), 300)
+        cx, cy = w // 2, h // 2
+
+        # checkerboard gợi ý vùng làm việc
+        size = 16
+        for row in range(cy // size - 4, cy // size + 5):
+            for col in range(cx // size - 6, cx // size + 7):
+                x0, y0 = col * size, row * size
+                color = "#2A2A2A" if (row + col) % 2 == 0 else "#252525"
+                self.canvas.create_rectangle(
+                    x0, y0, x0 + size, y0 + size,
+                    fill=color, outline="", tags="placeholder",
+                )
+
         self.canvas.create_text(
-            w // 2, h // 2 - 12,
+            cx, cy - 8,
             text="Chưa có ảnh",
-            font=("Segoe UI", 18, "bold"), fill=self.MUTED,
+            font=("Segoe UI", 13), fill="#888888",
             tags="placeholder",
         )
         self.canvas.create_text(
-            w // 2, h // 2 + 18,
-            text="Nhấn «Mở ảnh» trên thanh menu",
-            font=("Segoe UI", 11), fill="#94A3B8",
+            cx, cy + 16,
+            text="Chọn Tệp → Mở ảnh   hoặc   nhấn «Mở ảnh» trên thanh công cụ",
+            font=("Segoe UI", 9), fill="#666666",
             tags="placeholder",
         )
 
@@ -254,24 +363,39 @@ class XuLyAnh:
             btn = self._menu_btns.get(k)
             if not btn:
                 continue
+            meta = self._menu_meta.get(id(btn))
+            if not meta:
+                continue
+            meta["active"] = on
             if on:
-                btn.config(bg=self.ACCENT_SOFT, fg=self.ACCENT, highlightbackground=self.ACCENT)
+                btn.config(bg=meta["active_bg"], fg=meta["active_fg"])
             else:
-                btn.config(bg=self.PANEL, fg=self.TEXT, highlightbackground=self.BORDER)
+                btn.config(bg=meta["idle_bg"], fg=meta["idle_fg"])
 
-    def _tao_chip(self, parent, text, command, active=False):
-        bg = self.ACCENT if active else self.BG
+    def _tao_chip(self, parent, text, command, active=False, color=None):
+        bg = self.ACCENT if active else self.PANEL_2
         fg = "#FFFFFF" if active else self.TEXT
         btn = tk.Button(
             parent, text=text, command=command,
-            font=("Segoe UI", 10, "bold" if active else "normal"),
+            font=("Segoe UI", 9),
             bg=bg, fg=fg,
-            activebackground=self.ACCENT_HOVER, activeforeground="#FFFFFF",
-            relief=tk.FLAT, bd=0, padx=16, pady=8, cursor="hand2",
+            activebackground=self.ACCENT_DIM, activeforeground="#FFFFFF",
+            relief=tk.FLAT, bd=0, padx=14, pady=5, cursor="hand2",
             highlightthickness=1,
-            highlightbackground=self.ACCENT if active else self.BORDER,
+            highlightbackground=self.ACCENT if active else self.BORDER_SOFT,
+            highlightcolor=self.ACCENT,
         )
-        btn.pack(side=tk.LEFT, padx=4, pady=8)
+        btn.pack(side=tk.LEFT, padx=3, pady=4)
+
+        def on_enter(_e, b=btn, a=active):
+            if not a:
+                b.config(bg=self.HOVER)
+
+        def on_leave(_e, b=btn, a=active):
+            b.config(bg=self.ACCENT if a else self.PANEL_2)
+
+        btn.bind("<Enter>", on_enter)
+        btn.bind("<Leave>", on_leave)
         return btn
 
     def tao_slider_dieu_chinh(self):
@@ -279,7 +403,12 @@ class XuLyAnh:
             widget.destroy()
 
         inner = tk.Frame(self.frame_dieu_chinh, bg=self.PANEL)
-        inner.pack(fill=tk.BOTH, expand=True, padx=14, pady=8)
+        inner.pack(fill=tk.BOTH, expand=True, padx=12, pady=8)
+
+        tk.Label(
+            inner, text="Độ sáng / Tương phản",
+            font=("Segoe UI", 8, "bold"), fg=self.MUTED, bg=self.PANEL, anchor="w",
+        ).pack(fill=tk.X, pady=(0, 6))
 
         self.sliders = {}
         self.slider_labels = {}
@@ -289,15 +418,15 @@ class XuLyAnh:
             ("Tương phản", -100, 100, 0),
         ]:
             row = tk.Frame(inner, bg=self.PANEL)
-            row.pack(fill=tk.X, pady=4)
+            row.pack(fill=tk.X, pady=2)
 
             tk.Label(
-                row, text=ten, font=("Segoe UI", 10),
+                row, text=ten, font=("Segoe UI", 9),
                 fg=self.TEXT, bg=self.PANEL, width=12, anchor="w",
             ).pack(side=tk.LEFT)
 
             val_label = tk.Label(
-                row, text=str(default), font=("Segoe UI", 10, "bold"),
+                row, text=str(default), font=("Segoe UI", 9),
                 fg=self.ACCENT, bg=self.PANEL, width=4,
             )
             val_label.pack(side=tk.RIGHT)
@@ -306,8 +435,8 @@ class XuLyAnh:
             slider = tk.Scale(
                 row, from_=min_val, to=max_val, orient=tk.HORIZONTAL,
                 bg=self.PANEL, fg=self.TEXT, highlightthickness=0,
-                troughcolor=self.CANVAS_BG, length=420, showvalue=0,
-                sliderrelief=tk.FLAT, bd=0,
+                troughcolor="#1A1A1A", length=480, showvalue=0,
+                sliderrelief=tk.FLAT, bd=0, activebackground=self.ACCENT,
                 command=lambda v, t=ten: self.cap_nhat_gia_tri(t, v),
             )
             slider.set(default)
@@ -315,9 +444,9 @@ class XuLyAnh:
             self.sliders[ten] = slider
 
         btn_row = tk.Frame(inner, bg=self.PANEL)
-        btn_row.pack(fill=tk.X, pady=(6, 0))
-        self._nut(btn_row, "Áp dụng", self.ap_dung_dieu_chinh, primary=True).pack(side=tk.LEFT)
-        self._nut(btn_row, "Đặt lại", self.reset_slider).pack(side=tk.LEFT, padx=8)
+        btn_row.pack(fill=tk.X, pady=(8, 0))
+        self._nut(btn_row, "Áp dụng", self.ap_dung_dieu_chinh, style="primary").pack(side=tk.LEFT)
+        self._nut(btn_row, "Đặt lại", self.reset_slider, style="ghost").pack(side=tk.LEFT, padx=6)
 
     def cap_nhat_gia_tri(self, ten, val):
         label = self.slider_labels.get(ten)
@@ -383,10 +512,9 @@ class XuLyAnh:
 
             self.photo = ImageTk.PhotoImage(img)
             self.canvas.delete("all")
-            # khung nhẹ quanh ảnh
             self.canvas.create_rectangle(
                 x - 1, y - 1, x + disp_w + 1, y + disp_h + 1,
-                outline=self.BORDER, width=1,
+                outline="#555555", width=1,
             )
             self.canvas.create_image(x, y, image=self.photo, anchor=tk.NW)
             self.cap_nhat_thong_tin()
@@ -398,8 +526,8 @@ class XuLyAnh:
             shape = self.anh_hien_tai.shape
             h, w = shape[0], shape[1]
             c = shape[2] if len(shape) == 3 else 1
-            self.info_label.config(text=f"{w}×{h} px  ·  {c} kênh  ·  {self.he_mau_hien_tai}")
-            self.badge_he_mau.config(text=self.he_mau_hien_tai)
+            self.info_label.config(text=f"{w} × {h} px   ·   {c} kênh   ·   {self.he_mau_hien_tai}/8")
+            self.badge_he_mau.config(text=f"{self.he_mau_hien_tai} / 8")
 
     # ======================== UNDO / REDO ========================
 
@@ -418,7 +546,7 @@ class XuLyAnh:
             self.he_mau_hien_tai = he
             self.cap_nhat_anh_hien_thi()
             self.hien_thi_anh()
-            self.status_label.config(text="Undo")
+            self.status_label.config(text="Hoàn tác")
 
     def redo(self):
         if self.lich_su_redo:
@@ -429,13 +557,13 @@ class XuLyAnh:
             self.he_mau_hien_tai = he
             self.cap_nhat_anh_hien_thi()
             self.hien_thi_anh()
-            self.status_label.config(text="Redo")
+            self.status_label.config(text="Làm lại")
 
     # ======================== I/O ========================
 
     def mo_anh(self):
         file_path = filedialog.askopenfilename(
-            filetypes=[("Image files", "*.bmp *.png *.jpg *.jpeg *.tiff")]
+            filetypes=[("Ảnh", "*.bmp *.png *.jpg *.jpeg *.tiff")]
         )
         if not file_path:
             return
@@ -451,6 +579,13 @@ class XuLyAnh:
             self.hien_thi_anh()
             ten = file_path.replace("\\", "/").split("/")[-1]
             self.status_label.config(text=f"Đã mở: {ten}")
+            self.doc_label.config(text=ten)
+            self.tab_label.config(text=f"  {ten}  ")
+            self.root.title(f"PixLab — {ten}")
+            if self.hien_thi_cham_diem:
+                self.bat_cham_diem(force_on=True)
+            if self.hien_thi_mau:
+                self.hien_thi_gia_tri_he_mau(self.he_mau_hien_tai)
         except Exception as e:
             messagebox.showerror("Lỗi", f"Không thể mở ảnh: {e}")
 
@@ -493,16 +628,18 @@ class XuLyAnh:
 
     def toggle_mau(self):
         on = not self.hien_thi_mau
-        was_cham = self.hien_thi_cham_diem
+        was_pick = self.mode_cham_diem and self.hien_thi_cham_diem
         self._tat_tat_ca_panel()
         self.hien_thi_mau = on
-        if was_cham:
+        if was_pick or self.mode_cham_diem:
             self.bat_cham_diem(force_on=False)
         self.cap_nhat_hien_thi()
+        if on and self.anh_hien_tai is not None:
+            self.hien_thi_gia_tri_he_mau(self.he_mau_hien_tai)
 
     def toggle_loc(self):
         on = not self.hien_thi_loc
-        was_cham = self.hien_thi_cham_diem
+        was_cham = self.mode_cham_diem
         self._tat_tat_ca_panel()
         self.hien_thi_loc = on
         if was_cham:
@@ -511,7 +648,7 @@ class XuLyAnh:
 
     def toggle_bien_doi(self):
         on = not self.hien_thi_bien_doi
-        was_cham = self.hien_thi_cham_diem
+        was_cham = self.mode_cham_diem
         self._tat_tat_ca_panel()
         self.hien_thi_bien_doi = on
         if was_cham:
@@ -520,7 +657,7 @@ class XuLyAnh:
 
     def toggle_dieu_chinh(self):
         on = not self.hien_thi_dieu_chinh
-        was_cham = self.hien_thi_cham_diem
+        was_cham = self.mode_cham_diem
         self._tat_tat_ca_panel()
         self.hien_thi_dieu_chinh = on
         if was_cham:
@@ -540,32 +677,41 @@ class XuLyAnh:
         self.frame_gia_tri_mau.pack_forget()
 
         if self.hien_thi_mau:
-            self.frame_lua_chon.pack(fill=tk.X, padx=16, pady=(14, 0))
+            self.frame_lua_chon.pack(fill=tk.X)
+            self.frame_gia_tri_mau.pack(fill=tk.X)
             self.hien_thi_lua_chon_mau()
         elif self.hien_thi_loc:
-            self.frame_lua_chon.pack(fill=tk.X, padx=16, pady=(14, 0))
+            self.frame_lua_chon.pack(fill=tk.X)
             self.hien_thi_lua_chon_loc()
         elif self.hien_thi_bien_doi:
-            self.frame_lua_chon.pack(fill=tk.X, padx=16, pady=(14, 0))
+            self.frame_lua_chon.config(height=56)
+            self.frame_lua_chon.pack(fill=tk.X)
             self.hien_thi_lua_chon_bien_doi()
         elif self.hien_thi_dieu_chinh:
-            self.frame_dieu_chinh.pack(fill=tk.X, padx=16, pady=(14, 0))
-            self.frame_dieu_chinh.config(height=150)
+            self.frame_dieu_chinh.pack(fill=tk.X)
+            self.frame_dieu_chinh.config(height=130)
         elif self.hien_thi_cham_diem:
-            self.frame_gia_tri_mau.pack(fill=tk.X, padx=16, pady=(14, 0))
-            self.frame_lua_chon.pack(fill=tk.X, padx=16, pady=(10, 0))
+            self.frame_gia_tri_mau.pack(fill=tk.X)
+            self.frame_lua_chon.pack(fill=tk.X)
             self.hien_thi_lua_chon_cham_diem()
 
         self._set_menu_active()
 
-    def _fill_option_row(self, items, on_click, active_value=None):
+    def _fill_option_row(self, items, on_click, active_value=None, color=None, title="Tùy chọn"):
         for widget in self.frame_lua_chon.winfo_children():
             widget.destroy()
-        frame = tk.Frame(self.frame_lua_chon, bg=self.PANEL)
-        frame.pack(fill=tk.BOTH, expand=True, padx=10)
+
+        bar = tk.Frame(self.frame_lua_chon, bg=self.PANEL)
+        bar.pack(fill=tk.BOTH, expand=True, padx=8)
+
+        tk.Label(
+            bar, text=title,
+            font=("Segoe UI", 8), fg=self.MUTED, bg=self.PANEL,
+        ).pack(side=tk.LEFT, padx=(4, 10))
+
         for text, value in items:
             self._tao_chip(
-                frame, text,
+                bar, text,
                 lambda v=value: on_click(v),
                 active=(value == active_value),
             )
@@ -573,40 +719,174 @@ class XuLyAnh:
     # ======================== HỆ MÀU ========================
 
     def hien_thi_lua_chon_mau(self):
-        self._fill_option_row(
-            [("RGB", "RGB"), ("HSV", "HSV"), ("CMYK", "CMYK"), ("YCbCr", "YCbCr")],
-            self.chon_mau,
-            active_value=self.he_mau_hien_tai,
-        )
+        for widget in self.frame_lua_chon.winfo_children():
+            widget.destroy()
+
+        bar = tk.Frame(self.frame_lua_chon, bg=self.PANEL)
+        bar.pack(fill=tk.BOTH, expand=True, padx=8)
+
+        tk.Label(
+            bar, text="Chọn hệ màu",
+            font=("Segoe UI", 8), fg=self.MUTED, bg=self.PANEL,
+        ).pack(side=tk.LEFT, padx=(4, 10))
+
+        for text, value in [
+            ("RGB", "RGB"), ("HSV", "HSV"), ("CMYK", "CMYK"), ("YCbCr", "YCbCr"),
+        ]:
+            self._tao_chip(
+                bar, text,
+                lambda v=value: self.chon_mau(v),
+                active=(value == self.he_mau_hien_tai),
+            )
+
+        tk.Label(
+            bar, text="→ Bấm nút để xem giá trị các kênh",
+            font=("Segoe UI", 8), fg=self.ACCENT, bg=self.PANEL,
+        ).pack(side=tk.LEFT, padx=12)
 
     def chon_mau(self, target):
+        """Bấm RGB/HSV/CMYK/YCbCr → chuyển hệ màu + hiện giá trị kênh."""
+        if self.anh_hien_tai is None:
+            messagebox.showwarning("Cảnh báo", "Chưa có ảnh!")
+            return
+
+        if target != self.he_mau_hien_tai:
+            self.luu_trang_thai()
+            try:
+                rgb = self.sang_rgb_de_hien_thi(self.anh_hien_tai, self.he_mau_hien_tai)
+                bgr = rgb[:, :, ::-1]
+
+                if target == "RGB":
+                    self.anh_hien_tai = bgr
+                elif target == "HSV":
+                    self.anh_hien_tai = self.rgb_sang_hsv(bgr)
+                elif target == "CMYK":
+                    self.anh_hien_tai = self.rgb_sang_cmyk(bgr)
+                elif target == "YCbCr":
+                    self.anh_hien_tai = self.rgb_sang_ycbcr(bgr)
+
+                self.he_mau_hien_tai = target
+                self.cap_nhat_anh_hien_thi()
+                self.hien_thi_anh()
+            except Exception as e:
+                messagebox.showerror("Lỗi", str(e))
+                return
+
+        self.he_mau_hien_tai = target
+        self.hien_thi_lua_chon_mau()
+        self.hien_thi_gia_tri_he_mau(target)
+        self.status_label.config(text=f"Đã chọn hệ màu {target} — xem giá trị kênh bên dưới")
+
+    def hien_thi_gia_tri_he_mau(self, he_mau):
+        """Hiện giá trị trung bình / min / max của từng kênh khi bấm hệ màu."""
         if self.anh_hien_tai is None:
             return
-        if target == self.he_mau_hien_tai:
-            self.status_label.config(text=f"Đang ở hệ màu {target}")
-            return
 
-        self.luu_trang_thai()
-        try:
-            rgb = self.sang_rgb_de_hien_thi(self.anh_hien_tai, self.he_mau_hien_tai)
-            bgr = rgb[:, :, ::-1]
+        anh = self.anh_hien_tai.astype(np.float64)
+        h, w = anh.shape[:2]
+        cy, cx = h // 2, w // 2
+        pixel = anh[cy, cx]
 
-            if target == "RGB":
-                self.anh_hien_tai = bgr
-            elif target == "HSV":
-                self.anh_hien_tai = self.rgb_sang_hsv(bgr)
-            elif target == "CMYK":
-                self.anh_hien_tai = self.rgb_sang_cmyk(bgr)
-            elif target == "YCbCr":
-                self.anh_hien_tai = self.rgb_sang_ycbcr(bgr)
+        # RGB hiển thị để tô swatch
+        rgb_view = self.sang_rgb_de_hien_thi(self.anh_hien_tai, he_mau)
+        pr, pg, pb = [int(v) for v in rgb_view[cy, cx]]
+        hex_color = f"#{pr:02X}{pg:02X}{pb:02X}"
+        self.swatch.configure(bg=hex_color)
 
-            self.he_mau_hien_tai = target
-            self.cap_nhat_anh_hien_thi()
-            self.hien_thi_anh()
-            self.hien_thi_lua_chon_mau()
-            self.status_label.config(text=f"Đã chuyển sang {target}")
-        except Exception as e:
-            messagebox.showerror("Lỗi", str(e))
+        def thong_ke(kenh):
+            return float(np.mean(kenh)), float(np.min(kenh)), float(np.max(kenh))
+
+        self.label_toa_do.config(
+            text=f"Hệ màu {he_mau} — giá trị các kênh trên toàn ảnh  ({w}×{h} px)"
+        )
+
+        if he_mau == "RGB":
+            # anh đang BGR
+            b, g, r = anh[:, :, 0], anh[:, :, 1], anh[:, :, 2]
+            mr, mir, mar = thong_ke(r)
+            mg, mig, mag = thong_ke(g)
+            mb, mib, mab = thong_ke(b)
+            self.label_kenh_1.config(
+                text=f"R (Đỏ)         trung bình = {mr:6.1f}    min = {mir:6.1f}    max = {mar:6.1f}"
+            )
+            self.label_kenh_2.config(
+                text=f"G (Xanh lục)   trung bình = {mg:6.1f}    min = {mig:6.1f}    max = {mag:6.1f}"
+            )
+            self.label_kenh_3.config(
+                text=f"B (Xanh dương) trung bình = {mb:6.1f}    min = {mib:6.1f}    max = {mab:6.1f}"
+            )
+            self.label_kenh_4.config(text="")
+            self.label_mau_mau.config(
+                text=f"Pixel giữa ảnh ({cx}, {cy}):  R={int(pixel[2])}  G={int(pixel[1])}  B={int(pixel[0])}   ·   HEX {hex_color}"
+            )
+
+        elif he_mau == "HSV":
+            # H lưu 0-180 → nhân 2 ra độ; S,V 0-255 → %
+            H, S, V = anh[:, :, 0] * 2.0, anh[:, :, 1] / 255.0 * 100.0, anh[:, :, 2] / 255.0 * 100.0
+            mh, mih, mah = thong_ke(H)
+            ms, mis, mas = thong_ke(S)
+            mv, miv, mav = thong_ke(V)
+            self.label_kenh_1.config(
+                text=f"H (Hue – màu sắc)     trung bình = {mh:6.1f}°   min = {mih:6.1f}°   max = {mah:6.1f}°"
+            )
+            self.label_kenh_2.config(
+                text=f"S (Saturation – bão hòa) trung bình = {ms:6.1f}%   min = {mis:6.1f}%   max = {mas:6.1f}%"
+            )
+            self.label_kenh_3.config(
+                text=f"V (Value – độ sáng)   trung bình = {mv:6.1f}%   min = {miv:6.1f}%   max = {mav:6.1f}%"
+            )
+            self.label_kenh_4.config(text="")
+            self.label_mau_mau.config(
+                text=f"Pixel giữa ảnh ({cx}, {cy}):  H={pixel[0]*2:.1f}°  S={pixel[1]/255*100:.1f}%  V={pixel[2]/255*100:.1f}%"
+            )
+
+        elif he_mau == "CMYK":
+            C = anh[:, :, 0] / 255.0 * 100.0
+            M = anh[:, :, 1] / 255.0 * 100.0
+            Y = anh[:, :, 2] / 255.0 * 100.0
+            K = anh[:, :, 3] / 255.0 * 100.0
+            mc, mic, mac = thong_ke(C)
+            mm, mim, mam = thong_ke(M)
+            my, miy, may = thong_ke(Y)
+            mk, mik, mak = thong_ke(K)
+            self.label_kenh_1.config(
+                text=f"C (Cyan)      trung bình = {mc:6.1f}%   min = {mic:6.1f}%   max = {mac:6.1f}%"
+            )
+            self.label_kenh_2.config(
+                text=f"M (Magenta)   trung bình = {mm:6.1f}%   min = {mim:6.1f}%   max = {mam:6.1f}%"
+            )
+            self.label_kenh_3.config(
+                text=f"Y (Yellow)    trung bình = {my:6.1f}%   min = {miy:6.1f}%   max = {may:6.1f}%"
+            )
+            self.label_kenh_4.config(
+                text=f"K (Black)     trung bình = {mk:6.1f}%   min = {mik:6.1f}%   max = {mak:6.1f}%"
+            )
+            self.label_mau_mau.config(
+                text=(
+                    f"Pixel giữa ảnh ({cx}, {cy}):  "
+                    f"C={pixel[0]/255*100:.1f}%  M={pixel[1]/255*100:.1f}%  "
+                    f"Y={pixel[2]/255*100:.1f}%  K={pixel[3]/255*100:.1f}%"
+                )
+            )
+
+        elif he_mau == "YCbCr":
+            Yc, Cb, Cr = anh[:, :, 0], anh[:, :, 1], anh[:, :, 2]
+            my, miy, may = thong_ke(Yc)
+            mcb, micb, macb = thong_ke(Cb)
+            mcr, micr, macr = thong_ke(Cr)
+            self.label_kenh_1.config(
+                text=f"Y  (Độ sáng)     trung bình = {my:6.1f}   min = {miy:6.1f}   max = {may:6.1f}"
+            )
+            self.label_kenh_2.config(
+                text=f"Cb (Sắc độ xanh) trung bình = {mcb:6.1f}   min = {micb:6.1f}   max = {macb:6.1f}"
+            )
+            self.label_kenh_3.config(
+                text=f"Cr (Sắc độ đỏ)   trung bình = {mcr:6.1f}   min = {micr:6.1f}   max = {macr:6.1f}"
+            )
+            self.label_kenh_4.config(text="")
+            self.label_mau_mau.config(
+                text=f"Pixel giữa ảnh ({cx}, {cy}):  Y={pixel[0]:.1f}  Cb={pixel[1]:.1f}  Cr={pixel[2]:.1f}"
+            )
 
     # ======================== LỌC ========================
 
@@ -614,7 +894,7 @@ class XuLyAnh:
         self._fill_option_row(
             [
                 ("Trung bình", "Trung bình"),
-                ("Trung vị (khử nhiễu)", "Trung vị"),
+                ("Trung vị", "Trung vị"),
                 ("Cực đại", "Cực đại"),
                 ("Cực tiểu", "Cực tiểu"),
             ],
@@ -623,14 +903,15 @@ class XuLyAnh:
 
     def chon_loc(self, value):
         if self.anh_hien_tai is None:
-            return
-        if self.he_mau_hien_tai != "RGB":
-            messagebox.showinfo("Thông báo", "Hãy chuyển về RGB trước khi lọc.")
+            messagebox.showwarning("Cảnh báo", "Chưa có ảnh!")
             return
         self.luu_trang_thai()
+        if not self._dam_bao_rgb():
+            return
         self.status_label.config(text=f"Đang lọc {value}...")
         self.root.update_idletasks()
         self.anh_hien_tai = self.loc_khong_gian(self.anh_hien_tai, value, 3)
+        self.he_mau_hien_tai = "RGB"
         self.cap_nhat_anh_hien_thi()
         self.hien_thi_anh()
         self.status_label.config(text=f"Đã áp dụng lọc {value} (viết tay, k=3)")
@@ -691,66 +972,96 @@ class XuLyAnh:
                 m = float(v)
         return m
 
-    # ======================== BIẾN ĐỔI ========================
+    # ======================== BIẾN ĐỔI CƠ BẢN ========================
+
+    def _dam_bao_rgb(self):
+        """Chuyển ảnh về RGB (BGR nội bộ) nếu đang ở hệ màu khác."""
+        if self.anh_hien_tai is None:
+            return False
+        if self.he_mau_hien_tai == "RGB":
+            return True
+        rgb = self.sang_rgb_de_hien_thi(self.anh_hien_tai, self.he_mau_hien_tai)
+        self.anh_hien_tai = rgb[:, :, ::-1].copy()
+        self.he_mau_hien_tai = "RGB"
+        self.cap_nhat_anh_hien_thi()
+        return True
 
     def hien_thi_lua_chon_bien_doi(self):
         self._fill_option_row(
-            [("Âm bản", "Âm bản"), ("Log", "Log"), ("Gamma", "Gamma")],
+            [
+                ("Âm bản", "Âm bản"),
+                ("Log", "Log"),
+                ("Gamma sáng", "Gamma sáng"),
+                ("Gamma tối", "Gamma tối"),
+            ],
             self.chon_bien_doi,
+            title="Biến đổi",
         )
 
     def chon_bien_doi(self, value):
+        """Áp dụng phép biến đổi điểm ảnh cơ bản (âm bản, log, gamma)."""
         if self.anh_hien_tai is None:
-            return
-        if self.he_mau_hien_tai != "RGB":
-            messagebox.showinfo("Thông báo", "Hãy chuyển về RGB trước khi biến đổi.")
+            messagebox.showwarning("Cảnh báo", "Chưa có ảnh!")
             return
 
         self.luu_trang_thai()
-        img = self.anh_hien_tai.astype(np.float32)
+
+        if not self._dam_bao_rgb():
+            return
+
+        # Luôn xử lý trên RGB rồi mới lưu lại BGR — tránh lệch màu R/B
+        rgb = self.anh_hien_tai[:, :, ::-1].astype(np.float32)
 
         if value == "Âm bản":
-            result = 255.0 - img
+            # s = 255 - r  (đảo từng kênh R, G, B)
+            result_rgb = 255.0 - rgb
         elif value == "Log":
-            max_val = float(np.max(img)) or 1.0
-            c = 255.0 / math.log(1.0 + max_val)
-            result = c * np.log1p(img)
-        elif value == "Gamma":
-            gamma = 1.5
-            max_val = float(np.max(img)) or 1.0
-            c = 255.0 / (max_val ** gamma)
-            result = c * np.power(img, gamma)
+            c = 255.0 / math.log(1.0 + 255.0)
+            result_rgb = c * np.log1p(rgb)
+        elif value == "Gamma sáng":
+            r = np.clip(rgb / 255.0, 0.0, 1.0)
+            result_rgb = 255.0 * np.power(r, 0.5)
+        elif value == "Gamma tối":
+            r = np.clip(rgb / 255.0, 0.0, 1.0)
+            result_rgb = 255.0 * np.power(r, 2.0)
         else:
             return
 
-        self.anh_hien_tai = np.clip(result, 0, 255).astype(np.uint8)
+        self.anh_hien_tai = np.clip(result_rgb, 0, 255).astype(np.uint8)[:, :, ::-1]
+        self.he_mau_hien_tai = "RGB"
         self.cap_nhat_anh_hien_thi()
         self.hien_thi_anh()
-        self.status_label.config(text=f"Đã áp dụng {value}")
+        self.badge_he_mau.config(text="RGB / 8")
+        self.status_label.config(text=f"Đã áp dụng biến đổi: {value}")
 
     # ======================== LẤY MÀU ========================
 
     def hien_thi_lua_chon_cham_diem(self):
         for widget in self.frame_lua_chon.winfo_children():
             widget.destroy()
-        frame = tk.Frame(self.frame_lua_chon, bg=self.PANEL)
-        frame.pack(fill=tk.BOTH, expand=True, padx=14)
+
+        bar = tk.Frame(self.frame_lua_chon, bg=self.PANEL)
+        bar.pack(fill=tk.BOTH, expand=True, padx=8)
 
         trang_thai = "Đang bật — click vào ảnh" if self.mode_cham_diem else "Đang tắt"
         tk.Label(
-            frame,
-            text=f"Lấy màu: {trang_thai}  ·  Hiển thị RGB, HSV, CMYK, YCbCr (thuật toán viết tay)",
-            font=("Segoe UI", 10), fg=self.TEXT, bg=self.PANEL,
-        ).pack(side=tk.LEFT, pady=16)
+            bar,
+            text=f"Lấy màu: {trang_thai}",
+            font=("Segoe UI", 9), fg=self.TEXT, bg=self.PANEL,
+        ).pack(side=tk.LEFT, padx=6, pady=12)
 
         self._nut(
-            frame,
+            bar,
             "Tắt" if self.mode_cham_diem else "Bật",
             lambda: self.bat_cham_diem(),
-            primary=self.mode_cham_diem,
-        ).pack(side=tk.RIGHT, pady=14)
+            style="primary" if self.mode_cham_diem else "ghost",
+        ).pack(side=tk.RIGHT, pady=8, padx=6)
 
     def bat_cham_diem(self, force_on=None):
+        if force_on is True and self.anh_hien_tai is None:
+            self.mode_cham_diem = False
+            self.status_label.config(text="Mở ảnh trước, rồi click vào ảnh để xem giá trị màu")
+            return
         if self.anh_hien_tai is None and force_on is not False:
             messagebox.showwarning("Cảnh báo", "Chưa có ảnh!")
             return
@@ -763,12 +1074,15 @@ class XuLyAnh:
         if self.mode_cham_diem:
             self.canvas.bind("<Button-1>", self.chon_mau_tu_anh)
             self.canvas.config(cursor="crosshair")
-            self.status_label.config(text="Click vào ảnh để lấy giá trị màu")
+            self.status_label.config(text="Click vào ảnh để xem giá trị màu")
         else:
             self.canvas.unbind("<Button-1>")
             self.canvas.config(cursor="")
             self.canvas.delete("marker")
-            self.status_label.config(text="Đã tắt chế độ lấy màu")
+            if force_on is False:
+                pass
+            else:
+                self.status_label.config(text="Đã tắt chế độ lấy màu")
 
         if self.hien_thi_cham_diem:
             self.hien_thi_lua_chon_cham_diem()
@@ -797,34 +1111,39 @@ class XuLyAnh:
         Y, Cb, Cr = self.pixel_rgb_sang_ycbcr(r, g, b)
 
         hex_color = f"#{r:02X}{g:02X}{b:02X}"
-        text = (
-            f"Tọa độ ({px}, {py})  ·  HEX {hex_color}\n"
-            f"RGB    R={r:3d}   G={g:3d}   B={b:3d}\n"
-            f"HSV    H={h:6.1f}°  S={s:5.1f}%  V={v:5.1f}%\n"
-            f"CMYK   C={c:5.1f}%  M={m:5.1f}%  Y={y_c:5.1f}%  K={k:5.1f}%\n"
-            f"YCbCr  Y={Y:6.1f}   Cb={Cb:6.1f}   Cr={Cr:6.1f}"
+        self.label_toa_do.config(
+            text=f"Lấy màu tại pixel ({px}, {py})   ·   HEX {hex_color}"
         )
-        self.label_gia_tri_mau.config(text=text)
+        self.label_kenh_1.config(text=f"RGB    :  R = {r:3d}     G = {g:3d}     B = {b:3d}")
+        self.label_kenh_2.config(text=f"HSV    :  H = {h:6.1f}°   S = {s:5.1f}%   V = {v:5.1f}%")
+        self.label_kenh_3.config(text=f"CMYK   :  C = {c:5.1f}%   M = {m:5.1f}%   Y = {y_c:5.1f}%   K = {k:5.1f}%")
+        self.label_kenh_4.config(text=f"YCbCr  :  Y = {Y:6.1f}    Cb = {Cb:6.1f}    Cr = {Cr:6.1f}")
+        self.label_mau_mau.config(text="")
+
         self.swatch.delete("all")
         self.swatch.configure(bg=hex_color)
 
         self.canvas.delete("marker")
         self.canvas.create_oval(
-            x - 7, y - 7, x + 7, y + 7,
-            outline=self.DANGER, width=2, tags="marker",
+            x - 8, y - 8, x + 8, y + 8,
+            outline="#FFFFFF", width=1, tags="marker",
         )
         self.canvas.create_oval(
-            x - 2, y - 2, x + 2, y + 2,
-            fill=self.DANGER, outline="", tags="marker",
+            x - 7, y - 7, x + 7, y + 7,
+            outline="#000000", width=1, tags="marker",
         )
+        self.canvas.create_line(x - 12, y, x - 4, y, fill="#FFFFFF", tags="marker")
+        self.canvas.create_line(x + 4, y, x + 12, y, fill="#FFFFFF", tags="marker")
+        self.canvas.create_line(x, y - 12, x, y - 4, fill="#FFFFFF", tags="marker")
+        self.canvas.create_line(x, y + 4, x, y + 12, fill="#FFFFFF", tags="marker")
         self.canvas.create_text(
             x + 14, y - 12,
-            text=f"RGB({r},{g},{b})",
-            fill=self.TEXT, font=("Segoe UI", 10, "bold"),
+            text=f"R{r} G{g} B{b}",
+            fill="#FFFFFF", font=("Segoe UI", 9),
             tags="marker", anchor="w",
         )
         self.status_label.config(
-            text=f"({px},{py})  RGB({r},{g},{b})  ·  HSV({h:.0f}°, {s:.0f}%, {v:.0f}%)"
+            text=f"({px}, {py})  RGB({r},{g},{b})  HSV({h:.0f}°,{s:.0f}%,{v:.0f}%)"
         )
 
     @staticmethod
