@@ -6,23 +6,23 @@ from PIL import Image, ImageTk
 
 
 class XuLyAnh:
-    # Phong cách Photoshop — dark UI, trung tính, chuyên nghiệp
-    BG = "#2A2A2A"
-    PANEL = "#323232"
-    PANEL_2 = "#3A3A3A"
-    TITLEBAR = "#262626"
-    TOOLBAR = "#3E3E3E"
-    BORDER = "#1F1F1F"
-    BORDER_SOFT = "#4A4A4A"
-    TEXT = "#E8E8E8"
-    MUTED = "#A0A0A0"
-    ACCENT = "#0D99FF"
-    ACCENT_DIM = "#0A6EBA"
-    CANVAS_BG = "#1E1E1E"
+    # Dark tím-indigo — tint rõ, dễ nhận hơn xám Photoshop
+    BG = "#1A1528"
+    PANEL = "#2A2340"
+    PANEL_2 = "#352B4E"
+    TITLEBAR = "#120E1C"
+    TOOLBAR = "#32284A"
+    BORDER = "#0A0712"
+    BORDER_SOFT = "#5A4D78"
+    TEXT = "#F3EEFF"
+    MUTED = "#A99BC4"
+    ACCENT = "#A78BFA"
+    ACCENT_DIM = "#7C5CF0"
+    CANVAS_BG = "#0E0B16"
     DANGER = "#E34850"
     SUCCESS = "#2D9B63"
-    HOVER = "#4A4A4A"
-    ACTIVE = "#0D99FF"
+    HOVER = "#433660"
+    ACTIVE = "#A78BFA"
 
     def __init__(self, root):
         self.root = root
@@ -73,7 +73,7 @@ class XuLyAnh:
         styles = {
             "primary": (self.ACCENT, "#FFFFFF", self.ACCENT_DIM),
             "ghost": (self.PANEL_2, self.TEXT, self.HOVER),
-            "danger": ("#4A2A2A", self.DANGER, "#5A3030"),
+            "danger": ("#3A2228", self.DANGER, "#4A2A30"),
         }
         bg, fg, hover = styles.get(style, styles["primary"])
         btn = tk.Button(
@@ -89,7 +89,7 @@ class XuLyAnh:
         return btn
 
     def _tb_btn(self, parent, text, command, key=None):
-        """Nút toolbar kiểu Photoshop — xám phẳng, xanh khi active."""
+        """Nút toolbar kiểu Photoshop — xám phẳng, tím khi active."""
         bg, fg = self.TOOLBAR, self.TEXT
         hover = self.HOVER
         btn = tk.Button(
@@ -103,7 +103,7 @@ class XuLyAnh:
 
         meta = {
             "idle_bg": bg, "idle_fg": fg,
-            "active_bg": "#1A4A6E", "active_fg": "#FFFFFF",
+            "active_bg": "#5B4B8A", "active_fg": "#FFFFFF",
             "hover_bg": hover, "active": False,
         }
         self._menu_meta[id(btn)] = meta
@@ -127,7 +127,7 @@ class XuLyAnh:
         return btn
 
     def _sep(self, parent, dark=False):
-        color = "#2A2A2A" if dark else "#505050"
+        color = "#1A1528" if dark else "#6B5F8A"
         tk.Frame(parent, bg=color, width=1).pack(side=tk.LEFT, fill=tk.Y, padx=6, pady=8)
 
     def tao_giao_dien(self):
@@ -136,21 +136,11 @@ class XuLyAnh:
         titlebar.pack(fill=tk.X)
         titlebar.pack_propagate(False)
 
-        tk.Label(
-            titlebar, text="PixLab",
-            font=("Segoe UI", 11, "bold"),
-            fg="#FFFFFF", bg=self.TITLEBAR,
-        ).pack(side=tk.LEFT, padx=14)
-        tk.Label(
-            titlebar, text="Ứng dụng xử lý ảnh",
-            font=("Segoe UI", 9),
-            fg=self.MUTED, bg=self.TITLEBAR,
-        ).pack(side=tk.LEFT)
-
+    
         self.doc_label = tk.Label(
             titlebar, text="Chưa mở ảnh",
             font=("Segoe UI", 9),
-            fg="#C8C8C8", bg=self.TITLEBAR,
+            fg="#D4C4F0", bg=self.TITLEBAR,
         )
         self.doc_label.pack(side=tk.RIGHT, padx=14)
 
@@ -175,7 +165,7 @@ class XuLyAnh:
         toolbar = tk.Frame(self.root, bg=self.TOOLBAR, height=42)
         toolbar.pack(fill=tk.X)
         toolbar.pack_propagate(False)
-        tk.Frame(self.root, bg=self.BORDER, height=1).pack(fill=tk.X)
+        tk.Frame(self.root, bg=self.ACCENT, height=2).pack(fill=tk.X)
 
         tb = tk.Frame(toolbar, bg=self.TOOLBAR)
         tb.pack(fill=tk.X, padx=6)
@@ -249,7 +239,7 @@ class XuLyAnh:
         self.label_mau_mau.pack(fill=tk.X, pady=(6, 0))
 
         # alias / swatch (dùng cho Lấy màu)
-        swatch_border = tk.Frame(top_mau, bg="#111111", padx=1, pady=1)
+        swatch_border = tk.Frame(top_mau, bg="#0A0810", padx=1, pady=1)
         swatch_border.pack(side=tk.RIGHT, padx=(14, 0), anchor="n")
         self.swatch = tk.Canvas(
             swatch_border, width=56, height=56, bg="#555555",
@@ -273,7 +263,7 @@ class XuLyAnh:
         self.tab_label = tk.Label(
             tab_strip, text="  Chưa mở ảnh  ",
             font=("Segoe UI", 9),
-            fg="#FFFFFF", bg="#4A4A4A", padx=8,
+            fg="#FFFFFF", bg="#6B5CF0", padx=8,
         )
         self.tab_label.pack(side=tk.LEFT, padx=(8, 0), pady=4)
         self.badge_he_mau = tk.Label(
@@ -326,7 +316,7 @@ class XuLyAnh:
         for row in range(cy // size - 4, cy // size + 5):
             for col in range(cx // size - 6, cx // size + 7):
                 x0, y0 = col * size, row * size
-                color = "#2A2A2A" if (row + col) % 2 == 0 else "#252525"
+                color = "#1A1528" if (row + col) % 2 == 0 else "#151022"
                 self.canvas.create_rectangle(
                     x0, y0, x0 + size, y0 + size,
                     fill=color, outline="", tags="placeholder",
@@ -335,13 +325,13 @@ class XuLyAnh:
         self.canvas.create_text(
             cx, cy - 8,
             text="Chưa có ảnh",
-            font=("Segoe UI", 13), fill="#888888",
+            font=("Segoe UI", 13), fill="#A99BC4",
             tags="placeholder",
         )
         self.canvas.create_text(
             cx, cy + 16,
             text="Chọn Tệp → Mở ảnh   hoặc   nhấn «Mở ảnh» trên thanh công cụ",
-            font=("Segoe UI", 9), fill="#666666",
+            font=("Segoe UI", 9), fill="#7A6B98",
             tags="placeholder",
         )
 
@@ -435,7 +425,7 @@ class XuLyAnh:
             slider = tk.Scale(
                 row, from_=min_val, to=max_val, orient=tk.HORIZONTAL,
                 bg=self.PANEL, fg=self.TEXT, highlightthickness=0,
-                troughcolor="#1A1A1A", length=480, showvalue=0,
+                troughcolor="#0E0B16", length=480, showvalue=0,
                 sliderrelief=tk.FLAT, bd=0, activebackground=self.ACCENT,
                 command=lambda v, t=ten: self.cap_nhat_gia_tri(t, v),
             )
